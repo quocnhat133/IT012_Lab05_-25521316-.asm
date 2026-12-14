@@ -1,0 +1,121 @@
+# Ho ten  : Nguyen Le Quoc Nhat
+# MSSV    : 25521316
+# Buoc 3.3: bao cao ca nam (du lieu rieng: D = 6 -> reading[0] = 1000 - 10*6 = 940)
+.data
+reading: .word 940, 1095, 1205, 1345, 1510, 1715, 1955
+         .word 2210, 2440, 2625, 2775, 2895, 2995
+m1:  .asciiz "Thang "
+m2:  .asciiz ": "
+m3:  .asciiz " kWh - bac "
+mt:  .asciiz "Tong: "
+nl:  .asciiz "\n"
+.text
+.globl main
+main:
+    li   $s0, 111         # hai gia tri dung de kiem tra
+    li   $s2, 222
+    la   $a0, reading
+    li   $a1, 12
+    jal  year_report
+    add  $t0, $v0, $zero  # tong dien nang
+    li   $v0, 4
+    la   $a0, mt
+    syscall
+    li   $v0, 1
+    add  $a0, $t0, $zero
+    syscall
+    li   $v0, 4
+    la   $a0, nl
+    syscall
+    li   $v0, 10
+    syscall
+
+# year_report: $a0 = dia chi reading, $a1 = so thang
+#   in tung thang, tra ve $v0 = tong dien nang
+#   thanh ghi dung: $s0 (dia chi reading), $s1 (n), $s2 (i), $s3 (tong), $s4 (dien nang thang)
+#   khung ngan xep 24 byte: $ra(20) $s0(16) $s1(12) $s2(8) $s3(4) $s4(0)
+year_report:
+    addi $sp, $sp, -24        # mo dau: cap phat khung 6 tu
+    sw   $ra, 20($sp)
+    sw   $s0, 16($sp)
+    sw   $s1, 12($sp)
+    sw   $s2, 8($sp)
+    sw   $s3, 4($sp)
+    sw   $s4, 0($sp)
+    move $s0, $a0             # $s0 = dia chi reading
+    move $s1, $a1             # $s1 = n
+    li   $s2, 0               # i = 0
+    li   $s3, 0               # tong = 0
+Loop:
+    beq  $s2, $s1, Done       # thoat neu i == n
+    sll  $t0, $s2, 2          # $t0 = i * 4
+    add  $t0, $t0, $s0        # $t0 = &reading[i]
+    lw   $a0, 0($t0)          # $a0 = reading[i]
+    lw   $a1, 4($t0)          # $a1 = reading[i+1]
+    jal  usage                # $v0 = dien nang thang i+1
+    move $s4, $v0             # giu dien nang cua thang
+    add  $s3, $s3, $s4        # tong += dien nang
+    move $a0, $s4
+    jal  tier                 # $v0 = bac gia
+    move $a2, $v0             # $a2 = bac
+    move $a1, $s4             # $a1 = dien nang
+    addi $a0, $s2, 1          # $a0 = thang (i + 1)
+    jal  print_line
+    addi $s2, $s2, 1          # i = i + 1
+    j    Loop
+Done:
+    move $v0, $s3             # tra ve tong
+    lw   $s4, 0($sp)          # ket thuc: khoi phuc thanh ghi
+    lw   $s3, 4($sp)
+    lw   $s2, 8($sp)
+    lw   $s1, 12($sp)
+    lw   $s0, 16($sp)
+    lw   $ra, 20($sp)
+    addi $sp, $sp, 24         # giai phong khung
+    jr   $ra
+
+# usage: $a0 = chi so dau, $a1 = chi so cuoi, $v0 = dien nang
+usage:
+    sub  $v0, $a1, $a0
+    jr   $ra
+
+# tier: $a0 = dien nang (kWh), tra ve $v0 = bac gia (1..4); thanh ghi dung: $t0, $v0
+tier:
+    addi $v0, $zero, 1
+    slti $t0, $a0, 101
+    bne  $t0, $zero, tier_end
+    addi $v0, $zero, 2
+    slti $t0, $a0, 151
+    bne  $t0, $zero, tier_end
+    addi $v0, $zero, 3
+    slti $t0, $a0, 201
+    bne  $t0, $zero, tier_end
+    addi $v0, $zero, 4
+tier_end:
+    jr   $ra
+
+# print_line (cho san): $a0 = thang, $a1 = dien nang, $a2 = bac
+print_line:
+    add  $t0, $a0, $zero
+    li   $v0, 4
+    la   $a0, m1
+    syscall
+    li   $v0, 1
+    add  $a0, $t0, $zero
+    syscall
+    li   $v0, 4
+    la   $a0, m2
+    syscall
+    li   $v0, 1
+    add  $a0, $a1, $zero
+    syscall
+    li   $v0, 4
+    la   $a0, m3
+    syscall
+    li   $v0, 1
+    add  $a0, $a2, $zero
+    syscall
+    li   $v0, 4
+    la   $a0, nl
+    syscall
+    jr   $ra
